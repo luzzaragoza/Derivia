@@ -16,15 +16,15 @@ _CACHE = CacheDibujos(limite=400)
 
 
 def gradiente(w, h, arriba, abajo):
-    """Degradé vertical, pintado fila por fila a la resolución real (sin bandas)."""
-    lz = Lienzo(w, h, alfa=False)
-    H = lz.sup.get_height()
+    """Degradé vertical a la resolución real (sin bandas): se pinta una tira de un píxel de ancho, fila
+    por fila, y se estira a lo ancho (mucho más rápido que pintar cada píxel)."""
+    e = dibujo.escala()
+    W, H = max(1, math.ceil(w * e - 1e-6)), max(1, math.ceil(h * e - 1e-6))
     col = np.linspace(0, 1, H)[:, None]
     filas = (np.array(arriba, float)[None, :] * (1 - col) + np.array(abajo, float)[None, :] * col).astype(np.uint8)
-    px = pygame.surfarray.pixels3d(lz.sup)
-    px[:, :, :] = filas[None, :, :]
-    del px
-    return lz
+    tira = pygame.Surface((1, H))           # (mismo formato que una superficie común, para dibujarla rápido)
+    pygame.surfarray.blit_array(tira, filas[None, :, :])
+    return Lienzo(w, h, sup=pygame.transform.scale(tira, (W, H)), e=e)
 
 
 _gradiente = gradiente

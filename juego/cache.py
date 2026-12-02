@@ -20,8 +20,9 @@ class CacheDibujos(dict):
         super().__setitem__(clave, valor)
         if self.limite and len(self) > self.limite:
             # los diccionarios recuerdan el orden en que se guardó: se va el cuarto más viejo
+            # (pop y no del: la pantalla de carga arma islas en otro hilo y puede haber borrado la misma)
             for vieja in list(itertools.islice(iter(self), len(self) // 4)):
-                del self[vieja]
+                self.pop(vieja, None)
 
     @classmethod
     def limpiar_todas(cls):

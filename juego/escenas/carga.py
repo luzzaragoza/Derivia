@@ -1,13 +1,20 @@
 """La pantalla de carga al abrir el juego.
 
-Mientras se ve al gato y una barra, se carga todo lo pesado: SymPy, matplotlib y la música (en un
-hilo aparte, ver app.precargar_en_segundo_plano) y después las islas del mapa (acá, de a pedacitos
-por cuadro). Así, del menú en adelante no queda nada por cargar y nada se traba."""
+Mientras se ve al gato y una barra, se carga todo lo pesado: SymPy, matplotlib y la música (ver
+app.precargar_en_segundo_plano) y después las islas del mapa. Todo en un hilo aparte: el hilo
+principal solo dibuja esta pantalla, así el gato salta sin trabarse. Del menú en adelante no queda
+nada por cargar.
 
+Python corre un hilo a la vez y por defecto cambia de hilo cada 5 ms: mientras dura la carga se
+cambia cada medio milisegundo, para que el cuadro no espere su turno detrás de la carga."""
+
+import logging
 import math
 import random
+import sys
+import threading
 
-from .. import escenas, paisaje, ui
+from .. import escenas, lienzo, paisaje, ui
 from ..gato import Gato
 from ..ui import ANCHO, BORDE, SOL, TINTA
 from .base import CREMA, Escena
@@ -20,7 +27,15 @@ CONSEJOS = [
     "Con la tecla M prendés o apagás el sonido.",
     "En las integrales podés poner + C o no.",
 ]
-PRESUPUESTO = 0.018      # segundos por cuadro para armar islas (que la animación no se trabe)
+TURNO_CORTO = 0.0005     # cada cuánto cambia Python de hilo durante la carga (segundos)
+# Armar las islas compite con el dibujo de cada cuadro (no se puede evitar con hilos de Python), así que
+# para ese último tramo, que es corto, el gato se sienta y el título se queda quieto (antes de empezar):
+# solo avanza la barra, y ahí que un cuadro tarde un poco más no se nota.
+CALMA = 0.25             # segundos que tarda el gato en quedarse quieto
+
+_TURNO_NORMAL = sys.getswitchinterval()
+
+log = logging.getLogger(__name__)
 
 
 class Carga(Escena):
@@ -34,22 +49,37 @@ class Carga(Escena):
         self.gato = Gato(150)
         self.gato.reaccionar("feliz", 1.2)
         self.t = 0.0
+        self.animo = 1.0                    # cuánto salta el gato y se mece el título (0: quietos)
         self.pasos = None                   # islas por armar (cuando termina la precarga)
-        self.total_pasos = 1
+        self.hechos = 0
+        self.islas_listas = threading.Event()
         self.listo = False
         self.consejo = random.choice(CONSEJOS)
+        self._escala = None                 # la resolución con la que se arman las islas
+        sys.setswitchinterval(TURNO_CORTO)
+
+    def _armar_islas(self):
+        """En el hilo aparte: arma las islas una por una. Si algo falla, esa isla se arma al usarla."""
+        try:
+            for paso in self.pasos:
+                if self.listo:              # (se cerró la pantalla de carga)
+                    return
+                try:
+                    paso()
+                except Exception:
+                    log.exception("No se pudo preparar una isla")
+                self.hechos += 1
+        finally:
+            self.islas_listas.set()
 
     def _avance(self):
         from ..app import avance_precarga
         precarga, que = avance_precarga()
         if self.pasos is None:
             return 0.7 * precarga, que
-        hechos = 1 - len(self.pasos) / self.total_pasos
-        return 0.7 + 0.3 * hechos, "Armando las islas…"
+        return 0.7 + 0.3 * self.hechos / max(1, len(self.pasos)), "Armando las islas…"
 
     def actualizar(self, dt):
-        import time
-
         from ..app import precarga_lista
         self.t += dt
         self.cielo.actualizar(dt)
@@ -57,22 +87,28 @@ class Carga(Escena):
         self.gato.actualizar(dt)
         if self.listo or not precarga_lista():
             return
+        if self.animo > 0:                  # antes de armar las islas, el gato se sienta a esperar (ver CALMA)
+            self.animo = max(0.0, self.animo - dt / CALMA)
+            return
         if self.pasos is None:
             self.pasos = escenas.Mapa.pasos_para_preparar(self.app)
-            self.total_pasos = max(1, len(self.pasos))
-        inicio = time.perf_counter()
-        while self.pasos and time.perf_counter() - inicio < PRESUPUESTO:
-            self.pasos.pop(0)()
-        if not self.pasos:
+            self._escala = lienzo.escala()
+            threading.Thread(target=self._armar_islas, name="islas", daemon=True).start()
+        if self.islas_listas.is_set():
             self.listo = True
+            sys.setswitchinterval(_TURNO_NORMAL)
+            if lienzo.escala() != self._escala:
+                # cambió el tamaño de la ventana mientras se armaban: se tiran (el mapa las arma de nuevo)
+                from ..app import limpiar_caches
+                limpiar_caches()
             self.app.cambiar(self.siguiente(), "fundido")
 
     def dibujar(self, sup):
         self.cielo.dibujar(sup)
         self.mar.dibujar(sup)
         titulo = ui.texto_borde("Derivia", 110, SOL, BORDE, 6)
-        sup.blit(titulo, titulo.get_rect(midtop=(ANCHO // 2, 60 + math.sin(self.t * 1.6) * 5)))
-        salto = abs(math.sin(self.t * 5)) * 26
+        sup.blit(titulo, titulo.get_rect(midtop=(ANCHO // 2, 60 + math.sin(self.t * 1.6) * 5 * self.animo)))
+        salto = abs(math.sin(self.t * 5)) * 26 * self.animo
         self.gato.dibujar(sup, (ANCHO // 2, 430 - salto))
         avance, que = self._avance()
         rect = (ANCHO // 2 - 260, 470, 520, 26)

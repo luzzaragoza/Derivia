@@ -43,11 +43,13 @@ jobs:
         run: python tests/test_consignas.py
       - name: Mapa (islas preparadas, deslizamiento sin trabas)
         run: python tests/test_mapa.py
+      - name: Pantalla de carga (que la medición de trabones funcione)
+        run: python tests/test_carga.py
       - name: Detective de errores
         run: python tests/test_detective.py
       - name: Que nada se pise en la pantalla
         run: python tests/test_superposicion.py 3
       - name: El juego de punta a punta (versión corta)
         run: python tests/test_e2e.py --rapido
-      - name: Autoprueba (los 49 niveles)
+      - name: Autoprueba (pantalla de carga sin trabones y los 49 niveles)
         run: python main.py --autoprueba
