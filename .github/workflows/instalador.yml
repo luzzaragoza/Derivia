@@ -21,9 +21,13 @@ on:
         default: ""
   push:
     tags: ["v*"]
-    # en las ramas, solo cuando se toca cómo se arma el juego (para enterarse rápido si se rompe)
+    # en las ramas, cuando se toca el juego o cómo se arma (para enterarse antes de sacar la versión
+    # si el juego armado se rompe: por ejemplo, una pantalla nueva que PyInstaller no incluyó)
     branches: ["**"]
     paths:
+      - juego/**
+      - main.py
+      - licencias/**
       - derivia.spec
       - instalador.iss
       - requirements.txt
@@ -80,9 +84,22 @@ jobs:
         run: pyinstaller --noconfirm --clean derivia.spec
 
       - name: Licencias de las librerías
+        # Todo en dist/Derivia/licencias: la lista de librerías de Python (sin las que solo se usan para
+        # armar), los textos que no trae pip (pygame-ce y lo que trae adentro, matplotlib y sus
+        # tipografías), la licencia de Python y la de la tipografía Fredoka.
         run: |
-          pip-licenses --from=mixed --with-license-file --no-license-path --format=plain-vertical --output-file=dist/Derivia/LICENCIAS.txt
-          Copy-Item juego/assets/fuentes/OFL.txt dist/Derivia/LICENCIA-Fredoka.txt
+          $dest = "dist/Derivia/licencias"
+          Copy-Item licencias $dest -Recurse
+          pip-licenses --from=mixed --with-license-file --no-license-path --format=plain-vertical `
+            --ignore-packages pyinstaller pyinstaller-hooks-contrib altgraph pip-licenses prettytable wcwidth setuptools pip `
+            --output-file="$dest/LICENCIAS.txt"
+          $py = python -c "import sys; print(sys.base_prefix)"
+          $licPy = @("LICENSE.txt", "LICENSE") | ForEach-Object { Join-Path $py $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $licPy) { throw "No se encontró la licencia de Python en $py" }
+          New-Item "$dest/python" -ItemType Directory | Out-Null
+          Copy-Item $licPy "$dest/python/LICENSE.txt"
+          Copy-Item juego/assets/fuentes/OFL.txt "$dest/LICENCIA-Fredoka.txt"
+          Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path $dest).Path.Length) }
 
       - name: Autoprueba del juego armado (menú, mapa, tienda y los 49 niveles)
         run: |

@@ -1,0 +1,25 @@
+LICENCIAS DE LO QUE VIENE CON DERIVIA
+=====================================
+
+Derivia está hecho en Python con librerías de código abierto. Sus licencias permiten repartirlas
+junto con el juego si se incluyen estos avisos. En esta carpeta están todos:
+
+  LICENCIAS.txt        Lista de todas las librerías de Python incluidas (SymPy, matplotlib, NumPy,
+                       Pillow, skia-python, mpmath, fontTools, etc.) con el texto de su licencia.
+  python/LICENSE.txt   Licencia de Python (PSF) y de lo que trae Python adentro.
+  pygame-ce/           pygame-ce y las librerías que trae adentro (SDL2, SDL2_mixer, FreeType, libpng,
+                       zlib, etc.).
+  matplotlib/          matplotlib y sus tipografías (Computer Modern/BaKoMa, STIX, DejaVu, Last Resort).
+  LICENCIA-Fredoka.txt La tipografía Fredoka One (SIL Open Font License 1.1).
+
+
+pygame-ce (GNU LGPL 2.1)
+------------------------
+Derivia usa pygame-ce 2.5.8 sin modificaciones, como librería aparte: sus archivos están sueltos
+dentro de la carpeta _internal/pygame del juego instalado (los .py, los .pyd y las .dll de SDL2 y
+compañía), así que se pueden reemplazar por otra versión compatible de pygame-ce.
+
+El código fuente de pygame-ce 2.5.8 está en:
+  https://pypi.org/project/pygame-ce/2.5.8/#files
+
+El texto completo de la licencia está en pygame-ce/LGPL.txt.

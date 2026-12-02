@@ -5,21 +5,30 @@
 # Abre mucho más rápido que un .exe de un solo archivo (no tiene que descomprimirse cada vez)
 # y los antivirus lo marcan menos. Para repartirlo, instalador.iss lo empaqueta en un Setup.
 
+from pathlib import Path
+
+
+def _modulos_del_juego():
+    """Todos los módulos de juego/ sacados de los archivos (las pantallas y los generadores se cargan
+    recién al usarlos, así que PyInstaller no los ve solo; si falta uno, el juego armado se cae al
+    abrir esa pantalla)."""
+    raiz = Path(SPECPATH)
+    for archivo in sorted((raiz / "juego").rglob("*.py")):
+        partes = archivo.relative_to(raiz).with_suffix("").parts
+        yield ".".join(partes[:-1] if partes[-1] == "__init__" else partes)
+
+
 a = Analysis(
     ["main.py"],
     pathex=[],
     binaries=[],
     datas=[("juego/assets", "juego/assets")],   # tipografía Fredoka One e ícono
-    # las pantallas y los generadores se cargan recién al usarlos: hay que avisarle que existen
-    hiddenimports=["mpmath", "skia", "juego.app", "juego.autoprueba", "juego.escenas.ayuda", "juego.escenas.base",
-                   "juego.escenas.cuaderno", "juego.escenas.desafio", "juego.escenas.fin_nivel",
-                   "juego.escenas.mapa", "juego.escenas.menu", "juego.escenas.nivel", "juego.escenas.nivel_pantalla",
-                   "juego.escenas.nombre_gato", "juego.escenas.opciones", "juego.escenas.revisar_errores",
-                   "juego.escenas.tienda", "juego.ejercicios", "juego.detective", "juego.gen_integrales",
-                   "juego.gen_multiples", "matplotlib.backends.backend_agg"],
+    hiddenimports=[*_modulos_del_juego(), "mpmath", "skia", "matplotlib.backends.backend_agg"],
     excludes=["tkinter", "IPython", "PyQt5", "PyQt6", "PySide2", "PySide6", "wx", "pytest",
               "notebook", "jupyter", "pandas", "scipy"],
     noarchive=False,
+    # pygame-ce es LGPL: sus archivos quedan sueltos (no adentro del .exe) para que se puedan reemplazar
+    module_collection_mode={"pygame": "py"},
 )
 
 
