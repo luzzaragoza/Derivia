@@ -3,6 +3,8 @@ name = "derivia"
 version = "1.0.0"
 description = "Un juego para aprender a derivar e integrar, de a un paso por vez."
 requires-python = ">=3.12"
+license = "LicenseRef-Propietaria"
+license-files = ["LICENCIA.txt"]
 
 # Análisis del código:  ruff check .
 [tool.ruff]
