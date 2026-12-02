@@ -2,8 +2,9 @@
 
 Mientras se ve al gato y una barra, se carga todo lo pesado: SymPy, matplotlib y la música (ver
 app.precargar_en_segundo_plano) y después las islas del mapa. Todo en un hilo aparte: el hilo
-principal solo dibuja esta pantalla, así el gato salta sin trabarse. Del menú en adelante no queda
-nada por cargar.
+principal solo dibuja esta pantalla, así el gato salta sin trabarse. Las piezas más pesadas de las
+islas (olas y bases, pintadas con Skia) las pinta desde el principio el taller, en otros procesos
+(ver taller.py); el hilo de las islas solo las junta. Del menú en adelante no queda nada por cargar.
 
 Python corre un hilo a la vez y por defecto cambia de hilo cada 5 ms: mientras dura la carga se
 cambia cada medio milisegundo, para que el cuadro no espere su turno detrás de la carga."""
@@ -13,8 +14,9 @@ import math
 import random
 import sys
 import threading
+import time
 
-from .. import escenas, lienzo, paisaje, ui
+from .. import escenas, lienzo, paisaje, pincel, taller, ui
 from ..gato import Gato
 from ..ui import ANCHO, BORDE, SOL, TINTA
 from .base import CREMA, Escena
@@ -32,6 +34,7 @@ TURNO_CORTO = 0.0005     # cada cuánto cambia Python de hilo durante la carga (
 # para ese último tramo, que es corto, el gato se sienta y el título se queda quieto (antes de empezar):
 # solo avanza la barra, y ahí que un cuadro tarde un poco más no se nota.
 CALMA = 0.25             # segundos que tarda el gato en quedarse quieto
+ESPERA_TALLER = 30       # segundos que se espera al taller por cada isla (después las pinta el juego)
 
 _TURNO_NORMAL = sys.getswitchinterval()
 
@@ -52,11 +55,15 @@ class Carga(Escena):
         self.animo = 1.0                    # cuánto salta el gato y se mece el título (0: quietos)
         self.pasos = None                   # islas por armar (cuando termina la precarga)
         self.hechos = 0
+        self.tiempos = []                   # (paso, ms) de cada paso de las islas, para la autoprueba
         self.islas_listas = threading.Event()
         self.listo = False
         self.consejo = random.choice(CONSEJOS)
         self._escala = None                 # la resolución con la que se arman las islas
         sys.setswitchinterval(TURNO_CORTO)
+        # las piezas pesadas de las islas se pintan en otros procesos desde ya, mientras carga lo demás
+        self.islas = escenas.Mapa.islas_para_preparar(app)
+        self.taller = taller.Taller(self.islas if pincel.HAY_SKIA else [], lienzo.escala())
 
     def _armar_islas(self):
         """En el hilo aparte: arma las islas una por una. Si algo falla, esa isla se arma al usarla."""
@@ -64,10 +71,16 @@ class Carga(Escena):
             for paso in self.pasos:
                 if self.listo:              # (se cerró la pantalla de carga)
                     return
+                if not self.taller.recibir(paso.args[0], ESPERA_TALLER):
+                    log.warning("El taller tarda demasiado: el juego pinta las islas que faltan")
+                    self.taller.cancelar()
+                inicio = time.perf_counter()
                 try:
                     paso()
                 except Exception:
                     log.exception("No se pudo preparar una isla")
+                self.tiempos.append((getattr(paso, "func", paso).__name__ + str(getattr(paso, "args", "")),
+                                     (time.perf_counter() - inicio) * 1000))
                 self.hechos += 1
         finally:
             self.islas_listas.set()
@@ -91,11 +104,12 @@ class Carga(Escena):
             self.animo = max(0.0, self.animo - dt / CALMA)
             return
         if self.pasos is None:
-            self.pasos = escenas.Mapa.pasos_para_preparar(self.app)
+            self.pasos = escenas.Mapa.pasos_para_preparar(self.app, self.islas)
             self._escala = lienzo.escala()
             threading.Thread(target=self._armar_islas, name="islas", daemon=True).start()
         if self.islas_listas.is_set():
             self.listo = True
+            self.taller.cancelar()
             sys.setswitchinterval(_TURNO_NORMAL)
             if lienzo.escala() != self._escala:
                 # cambió el tamaño de la ventana mientras se armaban: se tiran (el mapa las arma de nuevo)

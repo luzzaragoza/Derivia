@@ -6,7 +6,7 @@ import random
 
 import pygame
 
-from .. import escenas, paisaje, pincel, ui
+from .. import escenas, paisaje, pincel, taller, ui
 from .. import lienzo as dibujo
 from ..cache import CacheDibujos
 from ..fx import Efectos, suave
@@ -124,8 +124,7 @@ class Mapa(Escena):
         m = MUNDOS[idx]
         p = self.app.progreso
         s = Lienzo(*((ANCHO, ALTO)))
-        paisaje.isla_tema(s, (100, 205), 1080, 500, paisaje.tema(m.id), semilla=idx * 7 + 1, palmeras=4,
-                          palmeras_borde=True)
+        taller.dibujar_isla(s, idx)
         nodos = self._nodos(m)
         curva = _catmull(nodos)
         # camino
@@ -375,9 +374,7 @@ class Mapa(Escena):
     def _fondo(self, idx):
         clave = (idx, dibujo.escala())
         if clave not in _FONDOS:
-            t = paisaje.tema(MUNDOS[idx].id)
-            _FONDOS[clave] = (paisaje.Cielo(semilla=4, nubes=5, tema=t),
-                              paisaje.Mar(215, [ui.aclarar(t["mar"][0], 0.1)] + t["mar"]))
+            _FONDOS[clave] = taller.fondo_isla(idx)
         return _FONDOS[clave]
 
     # ---------------------------------------------- preparar islas de antemano
@@ -397,14 +394,20 @@ class Mapa(Escena):
             paso[0](paso[1])
 
     @staticmethod
-    def pasos_para_preparar(app):
-        """Todo lo que hay que armar para mostrar las islas abiertas (primero la que abre el mapa y las de
-        al lado), en pasos cortos de ~10 ms. Lo hace la pantalla de carga: así la ola que lleva al mapa
-        y el paso de isla en isla no se traban."""
-        mapa = Mapa(app)
+    def islas_para_preparar(app):
+        """Las islas abiertas, primero la que abre el mapa y después las de al lado."""
+        sel = Mapa(app).sel
         abiertas = [i for i in range(len(MUNDOS)) if app.progreso.mundo_desbloqueado(MUNDOS[i].id)]
+        return sorted(abiertas, key=lambda i: (abs(i - sel), i))
+
+    @staticmethod
+    def pasos_para_preparar(app, islas=None):
+        """Todo lo que hay que armar para mostrar las islas abiertas (o las pedidas), isla por isla, en
+        pasos de (isla, armar). Lo hace la pantalla de carga: así la ola que lleva al mapa y el paso de
+        isla en isla no se traban. (Las piezas pesadas las suele pintar antes el taller.)"""
+        mapa = Mapa(app)
         pasos = []
-        for i in sorted(abiertas, key=lambda i: (abs(i - mapa.sel), i)):
+        for i in Mapa.islas_para_preparar(app) if islas is None else islas:
             pasos += [functools.partial(mapa._fondo, i), functools.partial(mapa._estrenar_fondo, i),
                       functools.partial(mapa._capa, i)]
         return pasos

@@ -43,7 +43,7 @@ jobs:
         run: python tests/test_consignas.py
       - name: Mapa (islas preparadas, deslizamiento sin trabas)
         run: python tests/test_mapa.py
-      - name: Pantalla de carga (que la medición de trabones funcione)
+      - name: Pantalla de carga (medición de trabones y taller de islas)
         run: python tests/test_carga.py
       - name: Detective de errores
         run: python tests/test_detective.py

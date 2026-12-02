@@ -22,7 +22,7 @@ PRIMEROS = 3              # los primeros cuadros arman letras y al gato (la vent
 
 def medir_carga(app, tope=120):
     """Pasa la pantalla de carga como el juego (a 60 cuadros por segundo) y mide cuánto dura cada cuadro.
-    Devuelve [(milisegundos, el gato estaba saltando)]."""
+    Devuelve [(milisegundos, el gato estaba saltando, qué se estaba cargando)]."""
     import pygame
 
     from . import escenas
@@ -34,20 +34,42 @@ def medir_carga(app, tope=120):
         if time.perf_counter() - inicio > tope:
             raise RuntimeError(f"la pantalla de carga no terminó en {tope} s")
         saltando = app.escena.animo > 0
+        que = app.escena._avance()[1]
         app.escena.actualizar(1 / 60)
         app.escena.dibujar(app.lienzo)
         app._componer(1 / 60)
         pygame.display.flip()
         pygame.event.pump()
-        cuadros.append((reloj.tick(60), saltando))
+        cuadros.append((reloj.tick(60), saltando, que))
     return cuadros
+
+
+def detalle_carga(cuadros, carga):
+    """Renglones con cuánto duró cada parte de la carga y los pasos de las islas más lentos (para
+    saber qué se traba si la autoprueba falla)."""
+    partes = {}
+    for ms, _, que in cuadros:
+        p = partes.setdefault(que, [0, 0, 0, 0])
+        p[0] += 1
+        p[1] += ms
+        p[2] = max(p[2], ms)
+        p[3] += ms > SALTITO_MS
+    renglones = [f"      {que:28s} {n:4d} cuadros  {total / 1000:5.1f} s  peor {peor:3d} ms  saltitos {s}"
+                 for que, (n, total, peor, s) in partes.items()]
+    renglones.append(f"      taller: {carga.taller.pintadas} de {len(carga.islas)} islas pintadas en "
+                     f"{carga.taller.ayudantes} procesos aparte")
+    lentos = sorted(carga.tiempos, key=lambda x: -x[1])[:6]
+    if lentos:
+        renglones.append("      islas más lentas: " + ", ".join(f"{p} {ms:.0f} ms" for p, ms in lentos))
+        renglones.append(f"      islas en total: {sum(ms for _, ms in carga.tiempos) / 1000:.1f} s")
+    return renglones
 
 
 def juzgar_carga(cuadros):
     """(resumen, problema o None) de los cuadros de medir_carga."""
     resto = cuadros[PRIMEROS:]
-    ms = sorted(c for c, _ in resto) or [0]
-    con_gato = [c for c, saltando in resto if saltando]
+    ms = sorted(c[0] for c in resto) or [0]
+    con_gato = [c[0] for c in resto if c[1]]
     saltitos = sum(c > SALTITO_MS for c in con_gato)
     resumen = (f"{len(cuadros)} cuadros, mediana {ms[len(ms) // 2]} ms, peor {ms[-1]} ms, "
                f"saltitos con el gato saltando: {saltitos} de {len(con_gato)}")
@@ -96,8 +118,11 @@ def correr(archivo_log=None):
                 pygame.event.pump()
 
         t = time.perf_counter()
-        resumen, problema = juzgar_carga(medir_carga(app))     # la pantalla de carga, como al abrir el juego
+        carga = app.escena
+        cuadros = medir_carga(app)                             # la pantalla de carga, como al abrir el juego
+        resumen, problema = juzgar_carga(cuadros)
         renglones.append(f"{'MAL' if problema else 'ok '} pantalla de carga ({time.perf_counter() - t:.1f} s; {resumen})")
+        renglones += detalle_carga(cuadros, carga)
         if problema:
             raise RuntimeError(f"la pantalla de carga se traba: {problema}")
         mostrar(app.escena)
@@ -114,6 +139,8 @@ def correr(archivo_log=None):
     except Exception:
         renglones.append(traceback.format_exc())
         codigo = 1
+    from . import taller
+    taller.cerrar_todos()
     renglones.append(f"{'TODO OK' if codigo == 0 else 'FALLÓ'} en {time.perf_counter() - inicio:.1f} s")
     texto = "\n".join(renglones)
     if archivo_log:
