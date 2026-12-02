@@ -1,5 +1,6 @@
 """El mapa de islas: cada mundo es una isla con un camino de niveles."""
 
+import functools
 import math
 import random
 
@@ -396,11 +397,17 @@ class Mapa(Escena):
             paso[0](paso[1])
 
     @staticmethod
-    def pasos_para_abrir(app):
-        """Lo que hay que armar para mostrar la isla con la que abre el mapa, en pasos de ~10 ms.
-        El menú los va haciendo de a uno mientras se lo mira: así la ola que lleva al mapa no se traba."""
+    def pasos_para_preparar(app):
+        """Todo lo que hay que armar para mostrar las islas abiertas (primero la que abre el mapa y las de
+        al lado), en pasos cortos de ~10 ms. Lo hace la pantalla de carga: así la ola que lleva al mapa
+        y el paso de isla en isla no se traban."""
         mapa = Mapa(app)
-        return [lambda: mapa._fondo(mapa.sel), lambda: mapa._estrenar_fondo(mapa.sel), lambda: mapa._capa(mapa.sel)]
+        abiertas = [i for i in range(len(MUNDOS)) if app.progreso.mundo_desbloqueado(MUNDOS[i].id)]
+        pasos = []
+        for i in sorted(abiertas, key=lambda i: (abs(i - mapa.sel), i)):
+            pasos += [functools.partial(mapa._fondo, i), functools.partial(mapa._estrenar_fondo, i),
+                      functools.partial(mapa._capa, i)]
+        return pasos
 
     def _estrenar_fondo(self, idx):
         """Dibuja el fondo una vez (así se arman las piezas que se guardan: olas, nubes, sol) y se queda

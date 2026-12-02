@@ -47,17 +47,6 @@ class Menu(Escena):
                   (236, 228, 214), ui.SUAVE, tam=14, relieve=3),
         ]
 
-    def _preparar_mapa(self):
-        """Cuando terminó la precarga (para no juntar las dos cosas), deja lista la isla del mapa,
-        de a un pedacito por cuadro."""
-        from ..app import precarga_lista
-        if self.t < 1.0 or not precarga_lista():
-            return
-        if not hasattr(self, "_pasos_mapa"):
-            self._pasos_mapa = escenas.Mapa.pasos_para_abrir(self.app)
-        if self._pasos_mapa:
-            self._pasos_mapa.pop(0)()
-
     def jugar(self):
         self.app.cambiar(escenas.Mapa(self.app), "ola")
 
@@ -80,7 +69,6 @@ class Menu(Escena):
 
     def actualizar(self, dt):
         self.t += dt
-        self._preparar_mapa()
         self.cielo.actualizar(dt)
         self.mar.actualizar(dt)
         self.gato.actualizar(dt)

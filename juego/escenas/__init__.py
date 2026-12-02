@@ -11,6 +11,7 @@ import importlib
 
 _MODULO = {
     "Escena": "base",
+    "Carga": "carga",
     "Menu": "menu",
     "Mapa": "mapa",
     "Juego": "nivel",
