@@ -11,8 +11,13 @@ call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requisitos-armado.txt
 pyinstaller --noconfirm --clean derivia.spec || goto error
-pip-licenses --from=mixed --with-license-file --no-license-path --format=plain-vertical --output-file=dist\Derivia\LICENCIAS.txt
-copy /y juego\assets\fuentes\OFL.txt dist\Derivia\LICENCIA-Fredoka.txt >nul
+REM Licencias de lo que viene con el juego (igual que en GitHub)
+xcopy /e /i /y /q licencias dist\Derivia\licencias >nul
+pip-licenses --from=mixed --with-license-file --no-license-path --format=plain-vertical --ignore-packages pyinstaller pyinstaller-hooks-contrib altgraph pip-licenses prettytable wcwidth setuptools pip --output-file=dist\Derivia\licencias\LICENCIAS.txt
+for /f "delims=" %%p in ('python -c "import sys; print(sys.base_prefix)"') do set PYBASE=%%p
+if not exist dist\Derivia\licencias\python mkdir dist\Derivia\licencias\python
+copy /y "%PYBASE%\LICENSE.txt" dist\Derivia\licencias\python\LICENSE.txt >nul
+copy /y juego\assets\fuentes\OFL.txt dist\Derivia\licencias\LICENCIA-Fredoka.txt >nul
 
 set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not exist %ISCC% set ISCC="%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
