@@ -49,6 +49,8 @@ Un juego para aprender a derivar e integrar, de a un paso por vez: desde la regl
   por separado; la tecla **M** silencia todo.
 - Confeti, monedas que vuelan, racha con fueguito, transiciones con olas y una fanfarria con el gato saltando
   cuando arrancás un nivel.
+- **Pantalla de carga** al abrir: mientras el gato salta se carga todo lo pesado (las matemáticas, las fórmulas,
+  la música y las islas del mapa), así después nada se traba.
 - **Pantalla completa** con **F11** (o desde Opciones). Al agrandar la ventana la imagen se suaviza en vez de pixelarse.
 
 ## Cómo jugar en Windows
@@ -150,6 +152,7 @@ main.py               arranca el juego (con --autoprueba recorre todo y se cierr
 juego/app.py          la ventana, el bucle principal, las transiciones y la precarga en segundo plano
 juego/escenas/        una pantalla por archivo; se cargan recién al usarlas
   base.py               Escena (la clase madre de todas) y piezas que usan varias
+  carga.py              la pantalla de carga del principio (precarga + islas del mapa)
   menu.py, mapa.py, tienda.py, cuaderno.py, ayuda.py, opciones.py, desafio.py,
   nombre_gato.py, fin_nivel.py, revisar_errores.py
   nivel.py              un nivel: ejercicios, respuestas, vidas, pistas, monedas (la lógica)

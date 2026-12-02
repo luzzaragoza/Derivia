@@ -35,6 +35,14 @@ def correr(archivo_log=None):
                 pygame.display.flip()
                 pygame.event.pump()
 
+        t = time.perf_counter()
+        reloj = pygame.time.Clock()
+        while isinstance(app.escena, escenas.Carga):          # la pantalla de carga, como al abrir el juego
+            if time.perf_counter() - t > 120:
+                raise RuntimeError("la pantalla de carga no terminó en 2 minutos")
+            mostrar(app.escena, 1)
+            reloj.tick(60)                                     # a 60 cuadros por segundo, como el juego
+        renglones.append(f"ok  pantalla de carga ({time.perf_counter() - t:.1f} s)")
         mostrar(app.escena)
         for pantalla in (escenas.Menu(app), escenas.Mapa(app), escenas.Tienda(app), escenas.Ayuda(app)):
             mostrar(pantalla)

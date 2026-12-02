@@ -12,7 +12,7 @@ import pygame
 from . import gato, lienzo, pincel, ui
 from . import lienzo as dibujo
 from .cache import CacheDibujos
-from .escenas import Menu, NombreGato
+from .escenas import Carga, Menu, NombreGato
 from .fx import suave
 from .lienzo import ALTO, ANCHO, Lienzo
 from .progreso import Progreso
@@ -32,26 +32,51 @@ def tamaño_inicial():
 
 
 _PRECARGA_LISTA = threading.Event()
+_PRECARGA_EMPEZADA = threading.Event()
+_AVANCE = {"hechos": 0, "total": 1, "que": "Despertando al gato…"}
 
 
 def precarga_lista():
-    """True cuando terminó la precarga en segundo plano (para no sumarle más trabajo mientras corre)."""
+    """True cuando terminó la precarga en segundo plano."""
     return _PRECARGA_LISTA.is_set()
 
 
+def avance_precarga():
+    """(cuánto va, de 0 a 1; qué se está cargando), para la barra de la pantalla de carga."""
+    return _AVANCE["hechos"] / _AVANCE["total"], _AVANCE["que"]
+
+
+def _cargar_matematica():
+    from . import mundos
+    from .escenas import nivel  # noqa: F401
+    mundos.precargar()
+
+
+def _cargar_formulas():
+    from . import ui
+    ui.precargar()
+
+
 def precargar_en_segundo_plano():
-    """SymPy y matplotlib tardan en cargar y recién hacen falta en los niveles. Se cargan en un hilo
-    aparte mientras ves el menú: el juego arranca enseguida y el primer nivel no espera."""
+    """SymPy, matplotlib y la música tardan en cargar. Se cargan en un hilo aparte mientras la pantalla
+    de carga muestra al gato y la barra (que avanza con cada paso de acá)."""
+    if _PRECARGA_EMPEZADA.is_set():     # una sola vez por proceso
+        return
+    _PRECARGA_EMPEZADA.set()
+    pasos = [("Cargando las matemáticas…", _cargar_matematica),
+             ("Preparando las fórmulas…", _cargar_formulas),
+             ("Afinando la música…", sonidos.precargar)]
+    _AVANCE.update(hechos=0, total=len(pasos))
+
     def precargar():
-        time.sleep(0.5)                 # primero que se dibujen tranquilos los primeros cuadros
+        time.sleep(0.15)                # primero que se dibuje la pantalla de carga
         try:
-            from . import mundos, ui
-            from .escenas import nivel  # noqa: F401
-            mundos.precargar()
-            ui.precargar()
-            sonidos.precargar()
+            for que, paso in pasos:
+                _AVANCE["que"] = que
+                paso()
+                _AVANCE["hechos"] += 1
         except Exception:               # si algo falla acá, se carga (y se ve el error) al usarlo
-            pass
+            log.exception("Falló la precarga")
         finally:
             _PRECARGA_LISTA.set()
 
@@ -80,7 +105,8 @@ class App:
         self.corriendo = True
         self.transicion = None      # (tipo, foto_vieja, t, duración)
         self.sacudida = 0.0
-        self.escena = Menu(self) if p.nombre_gato else NombreGato(self, primera_vez=True)
+        # primero la pantalla de carga; cuando termina, el menú (o ponerle nombre al gato)
+        self.escena = Carga(self, lambda: Menu(self) if p.nombre_gato else NombreGato(self, primera_vez=True))
         sonidos.musica(self.escena.musica)
         precargar_en_segundo_plano()
 

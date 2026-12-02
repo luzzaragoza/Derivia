@@ -104,6 +104,17 @@ class Tecla:
     icono: str = ""
 
 
+def _ajustar_fila(anchos, grupos, disponible=ANCHO - 32):
+    """Si una fila del teclado no entra en la pantalla, primero se achican los espacios entre grupos
+    y después, si hace falta, todas las teclas por igual. Devuelve (anchos, espacio entre grupos)."""
+    fijo = 6 * (len(anchos) - 1)
+    for hueco in (16, 10, 6):
+        if sum(anchos) + fijo + hueco * grupos <= disponible:
+            return anchos, hueco
+    k = (disponible - fijo - 6 * grupos) / sum(anchos)
+    return [int(w * k) for w in anchos], 6
+
+
 def _icono_fraccion(color):
     """□ arriba, rayita, □ abajo (como la tecla de fracción de la calculadora)."""
     s = Lienzo(24, 30)
@@ -169,14 +180,13 @@ class PantallaNivel:
     def _teclado(self):
         """Lista de (grupo, teclas) para la fila de siempre."""
         grupos = [(n, list(g)) for n, g in GRUPOS_TECLADO]
-        extra = []
-        # las letras van en la fila de números si está abierta (ahí ya están x, y, z); si no, acá
-        if not self.app.progreso.teclado_numerico:
-            extra += [Tecla(str(v), str(v)) for v in self.paso.variables if str(v) != "x"]
+        # x e y siempre a mano (y z cuando el ejercicio la usa)
+        letras = ["x", "y"] + (["z"] if "z" in {str(v) for v in self.paso.variables} else [])
+        extra = [Tecla(v, v) for v in letras]
         if self.paso.chequeo == "primitiva":
             extra.append(Tecla(r"+\,C", "+C"))
         if self.paso.chequeo == "numero":
-            extra = [Tecla(r"\pi", "pi"), Tecla("e", "e")]
+            extra += [Tecla(r"\pi", "pi"), Tecla("e", "e")]
             grupos = [(n, g) for n, g in grupos if n != "funciones"]
         if extra:
             grupos.append(("extras", extra))
@@ -383,9 +393,12 @@ class PantallaNivel:
         if not respondiendo:
             return y
         grupos = self._teclado()
-        hueco = 16   # espacio entre grupos
         teclas = [(nombre, t, self._ancho_tecla(t)) for nombre, lista in grupos for t in lista]
-        total = sum(w for _, _, w in teclas) + 6 * len(teclas) + hueco * len(grupos) + 58 + 6 + 56
+        # (+ las teclas 123 y AC al final, separadas por un grupo más)
+        anchos, hueco = _ajustar_fila([w for _, _, w in teclas] + [58, 56], len(grupos))
+        teclas = [(nombre, t, w) for (nombre, t, _), w in zip(teclas, anchos, strict=False)]
+        ancho_123, ancho_ac = anchos[-2:]
+        total = sum(anchos) + 6 * (len(anchos) - 1) + hueco * len(grupos)
         x = self._x_fila(total, y)
         anterior = None
         for nombre, tecla, w in teclas:
@@ -396,19 +409,18 @@ class PantallaNivel:
             x += w + 6
         x += hueco
         abierto = self.app.progreso.teclado_numerico
-        self.botones.append(Boton((x, y, 58, 40), "123", self.alternar_numeros,
+        self.botones.append(Boton((x, y, ancho_123, 40), "123", self.alternar_numeros,
                                   SOL if abierto else DURAZNO, tam=17, radio=10, relieve=4, sonido="tecla"))
-        self.botones.append(Boton((x + 64, y, 56, 40), "AC", lambda: self.campo.poner(""), ui.ROSA, tam=17,
-                                  radio=10, relieve=4, sonido="tecla"))
+        self.botones.append(Boton((x + ancho_123 + 6, y, ancho_ac, 40), "AC", lambda: self.campo.poner(""),
+                                  ui.ROSA, tam=17, radio=10, relieve=4, sonido="tecla"))
         y += 48
         if abierto:
-            variables = [Tecla(str(v), str(v)) for v in self.paso.variables]
-            fila = [*NUMEROS, None, *variables, None, *EDICION]
+            fila = [*NUMEROS, None, *EDICION]
             anchos = [0 if t is None else self._ancho_tecla(t) for t in fila]
-            total = sum(anchos) + 6 * (len(fila) - 2) - 6 + 2 * hueco
+            total = sum(anchos) + 6 * (len(fila) - 1) - 6 + hueco
             x = self._x_fila(total, y)
             for tecla, w in zip(fila, anchos, strict=True):
-                if tecla is None:      # separación entre números, letras y edición
+                if tecla is None:      # separación entre números y edición
                     x += hueco
                     continue
                 self.botones.append(self._boton_tecla(tecla, (x, y, w, 40), TARJETA))

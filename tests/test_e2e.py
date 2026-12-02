@@ -59,7 +59,20 @@ def nueva_app(tam=(1280, 720), **progreso):
             setattr(p, k, v)
         p.guardar()
     pantalla = pygame.display.set_mode(tam, pygame.RESIZABLE)
-    return App(pantalla)
+    app = App(pantalla)
+    esperar_carga(app)
+    return app
+
+
+def esperar_carga(app, tope=60):
+    """Pasa la pantalla de carga (se carga todo y se arman las islas) como si alguien esperara."""
+    assert isinstance(app.escena, E.Carga), "el juego tiene que arrancar con la pantalla de carga"
+    inicio = time.time()
+    while isinstance(app.escena, E.Carga):
+        assert time.time() - inicio < tope, "la pantalla de carga no terminó"
+        cuadros(app, 1)
+        time.sleep(0.005)
+    cuadros(app, 20)          # el fundido hacia el menú
 
 
 def cuadros(app, n=3, dt=0.016):
