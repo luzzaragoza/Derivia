@@ -90,6 +90,9 @@ def test_el_taller_pinta_igual_que_el_juego():
     from juego import lienzo, paisaje, pincel, taller
     from juego.app import limpiar_caches
     from juego.lienzo import Lienzo
+    if not pincel.HAY_SKIA:
+        print("  (sin Skia no hay taller: se saltea)")
+        return
     App(pygame.display.set_mode((1280, 720)))
     limpiar_caches()
     t = taller.Taller([3], lienzo.escala(), ayudantes=1)
@@ -109,6 +112,11 @@ def test_el_taller_pinta_igual_que_el_juego():
 def test_cerrar_en_plena_carga_no_deja_nada_colgado():
     """Si se cierra el juego mientras el taller pinta, Python termina enseguida (sin esperar ayudantes)."""
     import subprocess
+
+    from juego import pincel
+    if not pincel.HAY_SKIA:
+        print("  (sin Skia no hay taller: se saltea)")
+        return
     raiz = os.path.join(os.path.dirname(__file__), "..")
     codigo = (f"import os, sys; sys.path.insert(0, {raiz!r})\n"
               "os.environ['SDL_VIDEODRIVER'] = os.environ['SDL_AUDIODRIVER'] = 'dummy'\n"

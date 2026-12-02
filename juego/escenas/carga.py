@@ -18,6 +18,7 @@ import time
 
 from .. import escenas, lienzo, paisaje, pincel, taller, ui
 from ..gato import Gato
+from ..sonido import sonidos
 from ..ui import ANCHO, BORDE, SOL, TINTA
 from .base import CREMA, Escena
 
@@ -30,11 +31,12 @@ CONSEJOS = [
     "En las integrales podés poner + C o no.",
 ]
 TURNO_CORTO = 0.0005     # cada cuánto cambia Python de hilo durante la carga (segundos)
-# Armar las islas compite con el dibujo de cada cuadro (no se puede evitar con hilos de Python), así que
-# para ese último tramo, que es corto, el gato se sienta y el título se queda quieto (antes de empezar):
+# Mientras el taller pinta (en otros procesos) el gato salta tranquilo. Juntar las piezas y armar las
+# islas sí compite con el dibujo de cada cuadro (no se puede evitar con hilos de Python), así que para
+# ese último tramo, que es corto, el gato se sienta y el título se queda quieto (antes de empezar):
 # solo avanza la barra, y ahí que un cuadro tarde un poco más no se nota.
 CALMA = 0.25             # segundos que tarda el gato en quedarse quieto
-ESPERA_TALLER = 30       # segundos que se espera al taller por cada isla (después las pinta el juego)
+ESPERA_TALLER = 60       # segundos que se espera al taller (después, lo que falte lo pinta el juego)
 
 _TURNO_NORMAL = sys.getswitchinterval()
 
@@ -57,6 +59,8 @@ class Carga(Escena):
         self.hechos = 0
         self.tiempos = []                   # (paso, ms) de cada paso de las islas, para la autoprueba
         self.islas_listas = threading.Event()
+        self.proxima = None                 # la pantalla que sigue (se arma y se dibuja una vez antes)
+        self.caliente = threading.Event()
         self.listo = False
         self.consejo = random.choice(CONSEJOS)
         self._escala = None                 # la resolución con la que se arman las islas
@@ -64,6 +68,7 @@ class Carga(Escena):
         # las piezas pesadas de las islas se pintan en otros procesos desde ya, mientras carga lo demás
         self.islas = escenas.Mapa.islas_para_preparar(app)
         self.taller = taller.Taller(self.islas if pincel.HAY_SKIA else [], lienzo.escala())
+        self._esperando_taller = 0.0        # segundos esperando al taller después de la precarga
 
     def _armar_islas(self):
         """En el hilo aparte: arma las islas una por una. Si algo falla, esa isla se arma al usarla."""
@@ -71,7 +76,7 @@ class Carga(Escena):
             for paso in self.pasos:
                 if self.listo:              # (se cerró la pantalla de carga)
                     return
-                if not self.taller.recibir(paso.args[0], ESPERA_TALLER):
+                if not self.taller.recibir(paso.args[0]):
                     log.warning("El taller tarda demasiado: el juego pinta las islas que faltan")
                     self.taller.cancelar()
                 inicio = time.perf_counter()
@@ -82,15 +87,33 @@ class Carga(Escena):
                 self.tiempos.append((getattr(paso, "func", paso).__name__ + str(getattr(paso, "args", "")),
                                      (time.perf_counter() - inicio) * 1000))
                 self.hechos += 1
+            try:                            # y la música, que se pasa a sonido la primera vez que suena
+                sonidos.preparar_musicas()
+            except Exception:
+                log.exception("No se pudo preparar la música")
         finally:
             self.islas_listas.set()
+
+    def _calentar(self):
+        """En otro hilo: dibuja una vez la pantalla que sigue, sin mostrarla, para que lo que usa (letras,
+        botones, el gato) ya esté hecho cuando aparezca y el fundido no se trabe."""
+        try:
+            with pincel.siempre():
+                self.proxima.dibujar(lienzo.Lienzo(ANCHO, ui.ALTO))
+        except Exception:
+            log.exception("No se pudo preparar la pantalla que sigue")
+        finally:
+            self.caliente.set()
 
     def _avance(self):
         from ..app import avance_precarga
         precarga, que = avance_precarga()
         if self.pasos is None:
-            return 0.7 * precarga, que
-        return 0.7 + 0.3 * self.hechos / max(1, len(self.pasos)), "Armando las islas…"
+            partes = [precarga] + ([self.taller.avance()] if self.taller.total else [])
+            if precarga >= 1 and self.taller.total:
+                que = "Pintando las islas…"
+            return 0.75 * sum(partes) / len(partes), que
+        return 0.75 + 0.25 * self.hechos / max(1, len(self.pasos)), "Armando las islas…"
 
     def actualizar(self, dt):
         from ..app import precarga_lista
@@ -100,6 +123,12 @@ class Carga(Escena):
         self.gato.actualizar(dt)
         if self.listo or not precarga_lista():
             return
+        if self.pasos is None and not self.taller.terminado():   # el taller sigue pintando: el gato salta
+            self._esperando_taller += dt
+            if self._esperando_taller < ESPERA_TALLER:
+                return
+            log.warning("El taller tarda demasiado: el juego pinta las islas que faltan")
+            self.taller.cancelar()
         if self.animo > 0:                  # antes de armar las islas, el gato se sienta a esperar (ver CALMA)
             self.animo = max(0.0, self.animo - dt / CALMA)
             return
@@ -107,7 +136,10 @@ class Carga(Escena):
             self.pasos = escenas.Mapa.pasos_para_preparar(self.app, self.islas)
             self._escala = lienzo.escala()
             threading.Thread(target=self._armar_islas, name="islas", daemon=True).start()
-        if self.islas_listas.is_set():
+        if self.islas_listas.is_set() and self.proxima is None:
+            self.proxima = self.siguiente()     # (acá: puede necesitar el hilo principal, p. ej. para tipear)
+            threading.Thread(target=self._calentar, name="calentar", daemon=True).start()
+        if self.caliente.is_set():
             self.listo = True
             self.taller.cancelar()
             sys.setswitchinterval(_TURNO_NORMAL)
@@ -115,7 +147,7 @@ class Carga(Escena):
                 # cambió el tamaño de la ventana mientras se armaban: se tiran (el mapa las arma de nuevo)
                 from ..app import limpiar_caches
                 limpiar_caches()
-            self.app.cambiar(self.siguiente(), "fundido")
+            self.app.cambiar(self.proxima, "fundido")
 
     def dibujar(self, sup):
         self.cielo.dibujar(sup)

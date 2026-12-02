@@ -95,63 +95,63 @@ def pintar_isla(idx, escala):
 
 
 def _ayudante(conexion, islas, escala):
-    """(Un proceso ayudante.) Pinta sus islas en orden y guarda las piezas; se las manda al juego recién
-    cuando el juego se las pide (así el juego las recibe cuando le conviene y no en plena animación)."""
+    """(Un proceso ayudante.) Pinta sus islas y avisa cada una que termina ("hecha", idx) y al final
+    ("listo",). Guarda las piezas y se las manda al juego recién cuando el juego se las pide, de a una
+    (así el juego las recibe cuando le conviene, en pedacitos, y no en plena animación)."""
     _empezar_ayudante()
-    hechas, pedidas = {}, []
-
-    def atender():
-        while pedidas and pedidas[0] in hechas:
-            conexion.send(hechas.pop(pedidas.pop(0)))
-
+    hechas = {}
     try:
         for idx in islas:
             try:
                 hechas[idx] = pintar_isla(idx, escala)
             except Exception as error:          # esa isla la pinta el juego
                 hechas[idx] = error
-            while conexion.poll():
-                pedidas.append(conexion.recv())
-            atender()
-        while True:                             # ya pintó todo: entrega lo que le pidan
-            pedidas.append(conexion.recv())
-            atender()
+            conexion.send(("hecha", idx))
+        conexion.send(("listo",))
+        while True:                             # entrega lo que le pidan
+            idx = conexion.recv()
+            piezas = hechas.pop(idx, None)
+            if isinstance(piezas, dict):
+                for nombre, lista in piezas.items():
+                    for *datos_de_la_pieza, datos in lista:
+                        conexion.send((nombre, *datos_de_la_pieza))
+                        conexion.send_bytes(datos)
+            conexion.send(("fin", None if isinstance(piezas, dict) else repr(piezas)))
     except (EOFError, OSError):                 # el juego cerró la conexión: terminó
         pass
 
 
 # ------------------------------------------------ en el juego
-def _guardar(piezas, escala):
-    """Pone las piezas que mandó un ayudante en las memorias del juego (tal cual, sin convertir)."""
+def _guardar_pieza(nombre, clave, w, h, e, alfa, tam, datos, escala):
+    """Pone una pieza que mandó un ayudante en las memorias del juego (tal cual, sin convertir)."""
     import pygame
 
     from . import lienzo
     from .lienzo import Lienzo
-    if lienzo.escala() != escala:                # cambió el tamaño de la ventana: ya no sirven
+    memoria = _memorias()[nombre]
+    if lienzo.escala() != escala or clave in memoria:   # (si cambió el tamaño de la ventana, ya no sirve)
         return
-    memorias = _memorias()
-    for nombre, lista in piezas.items():
-        memoria = memorias[nombre]
-        for clave, w, h, e, alfa, tam, datos in lista:
-            if clave in memoria:
-                continue
-            sup = pygame.Surface(tam, pygame.SRCALPHA if alfa else 0)
-            if sup.get_bitsize() != 32 or sup.get_pitch() * tam[1] != len(datos):
-                continue                         # (formato distinto: que la pinte el juego)
-            sup.get_buffer().write(datos)
-            memoria[clave] = Lienzo(w, h, sup=sup, e=e)
+    sup = pygame.Surface(tam, pygame.SRCALPHA if alfa else 0)
+    if sup.get_bitsize() != 32 or sup.get_pitch() * tam[1] != len(datos):
+        return                                   # (formato distinto: que la pinte el juego)
+    sup.get_buffer().write(datos)
+    memoria[clave] = Lienzo(w, h, sup=sup, e=e)
 
 
 class Taller:
-    """Reparte las islas entre procesos ayudantes, que empiezan a pintar ya. Después, recibir(idx) trae
-    las piezas de una isla (esperando si todavía no está); si no llegan, las pinta el juego."""
+    """Reparte las islas entre procesos ayudantes, que empiezan a pintar ya. avance() dice cuántas
+    pintaron, terminado() si ya pintaron todas, y recibir(idx) trae las piezas de una isla. Si algo
+    falla o tarda, lo que falte lo pinta el juego."""
 
     def __init__(self, islas, escala, ayudantes=None):
         self.escala = escala
-        self.pintadas = 0                         # islas que llegaron del taller (para la autoprueba)
+        self.total = len(islas)
+        self.hechas = 0                           # islas que ya pintaron los ayudantes
+        self.pintadas = 0                         # islas que llegaron al juego (para la autoprueba)
         self.ayudantes = 0
         self._de = {}                             # isla -> conexión con su ayudante
         self._procesos = []
+        self._trabajando = []                     # conexiones de ayudantes que todavía no avisaron "listo"
         nucleos = os.cpu_count() or 2
         # quedan libres un núcleo para el dibujo del juego y otro para la carga de SymPy y matplotlib
         n = ayudantes or max(1, min(MAX_AYUDANTES, nucleos - 2, len(islas)))
@@ -169,6 +169,7 @@ class Taller:
                 proceso.start()
                 del_ayudante.close()
                 self._procesos.append((proceso, propia))
+                self._trabajando.append(propia)
                 self._de.update(dict.fromkeys(suyas, propia))
                 self.ayudantes += 1
             _ABIERTOS.append(self)
@@ -181,30 +182,58 @@ class Taller:
             log.warning("No arrancó el taller: el juego pinta las islas", exc_info=True)
             self.cancelar()
 
-    def recibir(self, idx, tope):
-        """Pide las piezas de la isla idx y las guarda en las memorias del juego. False si no llegaron en
-        tope segundos (entonces conviene cancelar(): lo que falte lo pinta el juego)."""
+    def terminado(self):
+        """True cuando todos los ayudantes terminaron de pintar (o no hay taller). No espera: lee los
+        avisos que hayan llegado (es barato, se puede llamar en cada cuadro)."""
+        for conexion in list(self._trabajando):
+            try:
+                while conexion.poll():
+                    aviso = conexion.recv()
+                    if aviso[0] == "hecha":
+                        self.hechas += 1
+                    elif aviso[0] == "listo":
+                        self._trabajando.remove(conexion)
+                        break
+            except (EOFError, OSError):          # un ayudante se cortó: sus islas las pinta el juego
+                self._trabajando.remove(conexion)
+                for idx in [i for i, c in self._de.items() if c is conexion]:
+                    del self._de[idx]
+        return not self._trabajando
+
+    def avance(self):
+        """Qué parte de las islas ya pintaron los ayudantes (de 0 a 1)."""
+        return 1.0 if self.terminado() or not self.total else self.hechas / self.total
+
+    def recibir(self, idx, tope=30):
+        """Trae las piezas de la isla idx (de a una) y las guarda en las memorias del juego. Llamar cuando
+        terminado(). False si el ayudante no contesta en tope segundos (conviene cancelar())."""
         conexion = self._de.pop(idx, None)
         if conexion is None:
             return True
         try:
             conexion.send(idx)
-            if not conexion.poll(tope):
-                return False
-            piezas = conexion.recv()
+            while True:
+                if not conexion.poll(tope):
+                    return False
+                pieza = conexion.recv()
+                if pieza[0] in ("hecha", "listo"):     # (avisos que no se leyeron antes)
+                    continue
+                if pieza[0] == "fin":
+                    break
+                _guardar_pieza(*pieza, conexion.recv_bytes(), self.escala)
         except (EOFError, OSError):
             log.warning("Se cortó el taller: el juego pinta la isla %s", idx)
             return True
-        if isinstance(piezas, Exception):
-            log.warning("El taller no pudo pintar la isla %s (%s): la pinta el juego", idx, piezas)
+        if pieza[1] is not None:
+            log.warning("El taller no pudo pintar la isla %s (%s): la pinta el juego", idx, pieza[1])
         else:
-            _guardar(piezas, self.escala)
             self.pintadas += 1
         return True
 
     def cancelar(self):
         """Cerrar los ayudantes (lo que falte lo pinta el juego)."""
         self._de.clear()
+        self._trabajando = []
         for proceso, conexion in self._procesos:
             conexion.close()
             if proceso.is_alive():

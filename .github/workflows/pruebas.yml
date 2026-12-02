@@ -32,9 +32,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Instalar dependencias
+        # libegl1: la necesita Skia (sin ella, el juego dibuja la versión simple y no se prueba la de verdad)
         run: |
+          sudo apt-get install -y -q libegl1
           python -m pip install --upgrade pip
           pip install -r requisitos-armado.txt
+          python -c "from juego import pincel; assert pincel.HAY_SKIA, 'Skia no anda'"
       - name: Guardado del progreso
         run: python tests/test_progreso.py
       - name: Teclado de fórmulas (tipo calculadora)
