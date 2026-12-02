@@ -216,6 +216,13 @@ Derivia usa dos motores juntos:
 Todo se dibuja a la resolución real de tu monitor (en Full HD, 2K o 4K se ve nítido) y el juego
 le avisa a Windows que maneja él la escala, para que Windows no lo estire y lo vuelva borroso.
 
+## Licencia
+
+Derivia es © 2026 Marina Luz Zaragoza, todos los derechos reservados: ver `LICENCIA.txt`.
+Las librerías y tipografías de terceros que vienen con el juego conservan sus propias licencias; el
+juego instalado las trae en la carpeta `licencias` (los textos que no trae pip están en `licencias/`
+del repo y el armado suma el resto).
+
 ## Créditos
 
 La tipografía de los títulos es **Fredoka One** (Milena Brandão), con licencia SIL Open Font License:

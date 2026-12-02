@@ -1,0 +1,22 @@
+Derivia
+Copyright (c) 2026 Marina Luz Zaragoza. Todos los derechos reservados.
+
+Este programa (el código, los dibujos, los sonidos y los textos de Derivia) es propiedad de
+Marina Luz Zaragoza. Se permite instalarlo y usarlo para uso personal. No se permite copiarlo,
+modificarlo, redistribuirlo, venderlo ni publicarlo, en todo o en parte, sin permiso por escrito
+de la autora.
+
+Derivia incluye librerías y tipografías de terceros, que conservan sus propias licencias: ver la
+carpeta "licencias".
+
+-----------------------------------------------------------------------------------------------
+
+Derivia
+Copyright (c) 2026 Marina Luz Zaragoza. All rights reserved.
+
+This software (the code, drawings, sounds and texts of Derivia) is the property of Marina Luz
+Zaragoza. You may install and use it for personal use. You may not copy, modify, redistribute,
+sell or publish it, in whole or in part, without written permission from the author.
+
+Derivia includes third-party libraries and fonts, which keep their own licenses: see the
+"licencias" folder.

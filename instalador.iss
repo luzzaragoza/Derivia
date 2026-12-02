@@ -15,6 +15,7 @@ AppName=Derivia
 AppVersion={#Version}
 AppVerName=Derivia {#Version}
 AppPublisher=Luz Zaragoza
+AppCopyright=Copyright (c) 2026 Marina Luz Zaragoza. Todos los derechos reservados.
 AppPublisherURL=https://github.com/luzzaragoza/Derivia
 DefaultDirName={autopf}\Derivia
 DefaultGroupName=Derivia

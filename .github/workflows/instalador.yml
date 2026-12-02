@@ -28,6 +28,7 @@ on:
       - juego/**
       - main.py
       - licencias/**
+      - LICENCIA.txt
       - derivia.spec
       - instalador.iss
       - requirements.txt
@@ -99,6 +100,7 @@ jobs:
           New-Item "$dest/python" -ItemType Directory | Out-Null
           Copy-Item $licPy "$dest/python/LICENSE.txt"
           Copy-Item juego/assets/fuentes/OFL.txt "$dest/LICENCIA-Fredoka.txt"
+          Copy-Item LICENCIA.txt dist/Derivia/LICENCIA.txt
           Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path $dest).Path.Length) }
 
       - name: Autoprueba del juego armado (menú, mapa, tienda y los 49 niveles)

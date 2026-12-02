@@ -18,6 +18,7 @@ for /f "delims=" %%p in ('python -c "import sys; print(sys.base_prefix)"') do se
 if not exist dist\Derivia\licencias\python mkdir dist\Derivia\licencias\python
 copy /y "%PYBASE%\LICENSE.txt" dist\Derivia\licencias\python\LICENSE.txt >nul
 copy /y juego\assets\fuentes\OFL.txt dist\Derivia\licencias\LICENCIA-Fredoka.txt >nul
+copy /y LICENCIA.txt dist\Derivia\LICENCIA.txt >nul
 
 set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not exist %ISCC% set ISCC="%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
