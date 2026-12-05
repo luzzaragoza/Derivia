@@ -2,7 +2,8 @@
 
 Textos listos para copiar y pegar en Partner Center (idioma: español, es-AR).
 Las capturas están en `tienda/capturas/` (1920×1080). Se regeneran con
-`python herramientas/capturas_tienda.py`.
+`python herramientas/capturas_tienda.py`. Los logotipos de la ficha (arte de póster 9:16 y arte de caja
+1:1) están en `tienda/logos/` y se regeneran con `python herramientas/logos_tienda.py`.
 
 ## Nombre
 Derivia
