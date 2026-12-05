@@ -2,8 +2,8 @@
 
 Textos listos para copiar y pegar en Partner Center (idioma: español, es-AR).
 Las capturas están en `tienda/capturas/` (1920×1080). Se regeneran con
-`python herramientas/capturas_tienda.py`. Los logotipos de la ficha (arte de póster 9:16 y arte de caja
-1:1) están en `tienda/logos/` y se regeneran con `python herramientas/logos_tienda.py`.
+`python herramientas/capturas_tienda.py`. Los logotipos de la ficha (arte de póster 9:16, arte de caja
+1:1, arte de superhéroe 16:9 e íconos de 300, 150 y 71 px) están en `tienda/logos/` y se regeneran con `python herramientas/logos_tienda.py`.
 
 ## Nombre
 Derivia
@@ -48,6 +48,11 @@ análisis matemático
 matemática
 universidad
 estudiar
+
+## Información adicional
+- Copyright y marca registrada: © 2026 Marina Luz Zaragoza. Todos los derechos reservados.
+- Términos de licencia adicionales: vacío (alcanza con la licencia estándar de la Store).
+- Desarrollado por: Marina Luz Zaragoza
 
 ## Categoría
 Educación (subcategoría: Matemática). Si preferís que aparezca entre los juegos: Juegos → Educativos.

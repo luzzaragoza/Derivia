@@ -186,7 +186,7 @@ pyproject.toml        reglas del análisis de código (ruff)
 tienda/                            manifiesto, logos, capturas y textos para la Microsoft Store
 herramientas/hacer_icono.py        genera el ícono y los logos de la tienda a partir del gato
 herramientas/capturas_tienda.py    saca las capturas para la ficha de la Store
-herramientas/logos_tienda.py       arma el arte de póster y de caja para la ficha de la Store
+herramientas/logos_tienda.py       arma los logotipos e íconos para la ficha de la Store
 tests/                pruebas
 ```
 

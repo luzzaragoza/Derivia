@@ -1,5 +1,8 @@
-"""Arma los logotipos de la ficha de la Microsoft Store: el arte de póster (9:16, 720×1080) y el arte de
-caja (1:1, 1080×1080). Son el cielo, el mar, la isla y el gato del menú, con el título.
+"""Arma las imágenes de la ficha de la Microsoft Store:
+  - arte de póster (9:16, 720×1080) y arte de caja (1:1, 1080×1080): el cielo, el mar, la isla y el gato
+    del menú, con el título;
+  - arte de superhéroe (16:9, 1920×1080): lo mismo sin título (la Store pide que no lo tenga);
+  - íconos de la aplicación (300×300, 150×150 y 71×71): la cara del gato, como el ícono del juego.
 
     python herramientas/logos_tienda.py
 
@@ -38,15 +41,32 @@ def armar(ancho, tam_titulo, isla_w, y_titulo):
         gato.reaccionar("feliz", 9, saltar=False)
         gato.actualizar(0.3)
         gato.dibujar(hoja, (medio, 660))
-        titulo = ui.texto_borde("Derivia", tam_titulo, SOL, BORDE, 6)
-        hoja.blit(titulo, titulo.get_rect(midtop=(medio, y_titulo)))
-        y = y_titulo + titulo.get_height() + 6
-        for renglon in ("Derivadas e integrales,", "isla por isla"):
-            t = ui.texto_borde(renglon, 30, CREMA, BORDE, 3)
-            hoja.blit(t, t.get_rect(midtop=(medio, y)))
-            y += t.get_height() - 4
+        if tam_titulo:
+            titulo = ui.texto_borde("Derivia", tam_titulo, SOL, BORDE, 6)
+            hoja.blit(titulo, titulo.get_rect(midtop=(medio, y_titulo)))
+            y = y_titulo + titulo.get_height() + 6
+            for renglon in ("Derivadas e integrales,", "isla por isla"):
+                t = ui.texto_borde(renglon, 30, CREMA, BORDE, 3)
+                hoja.blit(t, t.get_rect(midtop=(medio, y)))
+                y += t.get_height() - 4
     x = round((medio - ancho / 2) * ESCALA)
     return hoja.sup.subsurface((x, 0, round(ancho * ESCALA), hoja.sup.get_height())).copy()
+
+
+def icono(lado):
+    """La cara del gato centrada en un cuadrado transparente de lado×lado píxeles."""
+    from juego import gato
+    from juego.lienzo import poner_escala
+    poner_escala(8)                              # se dibuja grande para que quede nítido al achicarlo
+    cara = gato.superficie(70, "feliz", ropa=()).sup
+    caja = cara.get_bounding_rect(min_alpha=1)
+    cara = cara.subsurface(caja).copy()
+    k = lado * 0.96 / max(caja.w, caja.h)
+    cara = pygame.transform.smoothscale(cara, (round(caja.w * k), round(caja.h * k)))
+    sup = pygame.Surface((lado, lado), pygame.SRCALPHA)
+    sup.blit(cara, cara.get_rect(center=(lado // 2, lado // 2)))
+    poner_escala(ESCALA)
+    return sup
 
 
 def main():
@@ -56,10 +76,15 @@ def main():
     poner_escala(ESCALA)
     os.makedirs(SALIDA, exist_ok=True)
     for nombre, args in (("poster-9x16-720x1080.png", (480, 96, 440, 70)),
-                         ("caja-1x1-1080x1080.png", (720, 120, 560, 40))):
+                         ("caja-1x1-1080x1080.png", (720, 120, 560, 40)),
+                         ("superheroe-16x9-1920x1080.png", (1280, None, 620, 0))):
         sup = armar(*args)
         pygame.image.save(sup, os.path.join(SALIDA, nombre))
         print("  ", nombre, sup.get_size())
+    for lado in (300, 150, 71):
+        nombre = f"icono-{lado}x{lado}.png"
+        pygame.image.save(icono(lado), os.path.join(SALIDA, nombre))
+        print("  ", nombre)
 
 
 if __name__ == "__main__":
