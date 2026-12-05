@@ -62,7 +62,21 @@ Derivia es un juego de escritorio hecho en Python (pygame) y empaquetado como ap
 
 ## Privacidad
 El juego no se conecta a internet, no tiene cuentas ni anuncios y no recolecta datos. Solo guarda el progreso
-en la compu (progreso.json). Si Partner Center pide una política de privacidad, alcanza con una página que diga eso.
+en la compu (progreso.json).
+
+Partner Center pide igual una directiva de privacidad, porque el paquete declara runFullTrust (y no deja
+guardar "No, mi producto no usa información personal"). En Propiedades → Directiva de privacidad se elige
+"Sí" y "Proporcionar texto de la directiva de privacidad", y se pega esto:
+
+Política de privacidad de Derivia
+
+Derivia no recopila, no guarda en servidores ni comparte ningún dato personal.
+
+• El juego funciona sin conexión a internet: no envía información a ningún lado.
+• No tiene cuentas, registro, anuncios, publicidad ni herramientas de análisis o seguimiento.
+• Lo único que guarda es el progreso del juego (niveles, estrellas, monedas, la ropa del gato y el nombre que le pongas al gato), en un archivo dentro de tu propia computadora. Ese archivo no sale de tu computadora y se borra al desinstalar el juego o desde Opciones → Borrar progreso.
+
+Si tenés alguna consulta sobre esta política, podés escribir a través de la página de Derivia en la Microsoft Store.
 
 ## Clasificación por edades (cuestionario IARC)
 Respondé que no a todo: no hay violencia, ni lenguaje fuerte, ni compras con dinero real, ni chat entre usuarios,
