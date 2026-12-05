@@ -271,6 +271,13 @@ class Sonidos:
             if nombre not in self._musicas and nombre not in self._ondas:
                 self._ondas[nombre] = fabrica()
 
+    def preparar_musicas(self):
+        """Pasa las músicas ya calculadas a sonidos de pygame (con numpy tarda un poco: lo hace la pantalla
+        de carga en su hilo, así no se traba la primera vez que suena cada una)."""
+        if self.ok:
+            for nombre in self._fabricas:
+                self._musica_lista(nombre)
+
     def _musica_lista(self, nombre):
         """El sonido de una música (armándolo si es la primera vez). None si no existe o falla."""
         if nombre not in self._musicas and nombre in self._fabricas:

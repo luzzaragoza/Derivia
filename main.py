@@ -18,6 +18,10 @@ def _icono():
 
 
 def main():
+    # el taller pinta las islas en procesos aparte: en el .exe, cada uno arranca el mismo Derivia.exe
+    # y esto lo desvía a hacer su trabajo (sin abrir otra ventana del juego)
+    import multiprocessing
+    multiprocessing.freeze_support()
     if "--autoprueba" in sys.argv:
         from juego import autoprueba
         resto = sys.argv[sys.argv.index("--autoprueba") + 1:]
@@ -58,6 +62,8 @@ def main():
     pygame.display.set_icon(_icono())
 
     App(pantalla).correr()
+    from juego import taller
+    taller.cerrar_todos()
     pygame.quit()
 
 

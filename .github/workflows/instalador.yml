@@ -103,7 +103,7 @@ jobs:
           Copy-Item LICENCIA.txt dist/Derivia/LICENCIA.txt
           Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path $dest).Path.Length) }
 
-      - name: Autoprueba del juego armado (menú, mapa, tienda y los 49 niveles)
+      - name: Autoprueba del juego armado (pantalla de carga sin trabones, menú, mapa, tienda y los 49 niveles)
         run: |
           $p = Start-Process dist/Derivia/Derivia.exe -ArgumentList "--autoprueba", "autoprueba.txt" -Wait -PassThru
           Get-Content autoprueba.txt
